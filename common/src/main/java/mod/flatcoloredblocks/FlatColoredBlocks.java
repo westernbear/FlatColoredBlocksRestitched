@@ -5,6 +5,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import mod.flatcoloredblocks.api.ColorTypeRegistration;
 import mod.flatcoloredblocks.api.FlatColoredBlocksAPI;
 import mod.flatcoloredblocks.api.impl.FlatColoredBlocksAPIImpl;
@@ -18,11 +19,11 @@ import mod.flatcoloredblocks.config.ModConfig;
 import mod.flatcoloredblocks.craftingitem.ContainerColoredBlockCrafter;
 import mod.flatcoloredblocks.craftingitem.CraftingSettings;
 import mod.flatcoloredblocks.craftingitem.ItemColoredBlockCrafter;
+import mod.flatcoloredblocks.platform.RegistryFlush;
+import mod.flatcoloredblocks.registry.ModRegistry;
 import dev.architectury.event.events.common.LifecycleEvent;
 import dev.architectury.platform.Platform;
 import dev.architectury.registry.menu.MenuRegistry;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -66,46 +67,54 @@ public final class FlatColoredBlocks {
 			BlockHSVConfiguration configuration = new BlockHSVConfiguration(type, CONFIG);
 			CONFIGURATIONS.put(type, configuration);
 			for (int variant = 0; variant < configuration.MAX_SHADE_VARIANT; variant++) {
-				registerBlockVariant(configuration, variant);
+				queueBlockVariant(configuration, variant, null);
 			}
 		}
 
 		FlatColoredBlocksAPIImpl.bootstrapBuiltins();
 
-		CRAFTER_MENU = Registry.register(
-				BuiltInRegistries.MENU,
-				id("colored_block_crafter"),
-				MenuRegistry.ofExtended((containerId, inventory, buf) ->
-						new ContainerColoredBlockCrafter(
-								containerId,
-								inventory,
-								CraftingSettings.STREAM_CODEC.decode(buf))));
+		ModRegistry.add(ModRegistry.MENU_TYPES, id("colored_block_crafter"), () -> {
+			MenuType<ContainerColoredBlockCrafter> menu = MenuRegistry.ofExtended((containerId, inventory, buf) ->
+					new ContainerColoredBlockCrafter(
+							containerId,
+							inventory,
+							CraftingSettings.STREAM_CODEC.decode(buf)));
+			CRAFTER_MENU = menu;
+			return menu;
+		});
 
-		ResourceKey<Item> crafterKey = ResourceKey.create(Registries.ITEM, id("coloredcraftingitem"));
-		CRAFTER_ITEM = Registry.register(
-				BuiltInRegistries.ITEM,
-				crafterKey,
-				new ItemColoredBlockCrafter(new Item.Properties().setId(crafterKey)));
+		ModRegistry.add(ModRegistry.ITEMS, id("coloredcraftingitem"), () -> {
+			ResourceKey<Item> crafterKey = ResourceKey.create(Registries.ITEM, id("coloredcraftingitem"));
+			ItemColoredBlockCrafter item =
+					new ItemColoredBlockCrafter(new Item.Properties().setId(crafterKey));
+			CRAFTER_ITEM = item;
+			return item;
+		});
 
-		CREATIVE_TAB = Registry.register(
-				BuiltInRegistries.CREATIVE_MODE_TAB,
-				id("main"),
-				CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
-						.title(Component.translatable("itemGroup.FlatColoredBlocks"))
-						.icon(CreativeTab::icon)
-						.displayItems((parameters, output) -> {
-							output.accept(CRAFTER_ITEM);
-							BLOCKS.forEach(block -> block.addAllShades(output::accept));
-						})
-						.build());
+		ModRegistry.add(ModRegistry.CREATIVE_MODE_TABS, id("main"), () -> {
+			CreativeModeTab tab = CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
+					.title(Component.translatable("itemGroup.FlatColoredBlocks"))
+					.icon(CreativeTab::icon)
+					.displayItems((parameters, output) -> {
+						output.accept(CRAFTER_ITEM);
+						BLOCKS.forEach(block -> block.addAllShades(output::accept));
+					})
+					.build();
+			CREATIVE_TAB = tab;
+			return tab;
+		});
 
 		ExportFCBlockList.register();
 		registerSetupHook();
+		RegistryFlush.flush();
 
+		int queuedShades = CONFIGURATIONS.values().stream()
+				.mapToInt(configuration -> configuration.MAX_SHADE_VARIANT * configuration.getNumberOfShades())
+				.sum();
 		LOGGER.info(
-				"Registered {} built-in blocks ({} shades); addon color types accepted until SETUP",
-				BLOCKS.size(),
-				getFullNumberOfShades());
+				"Queued {} built-in color types ({} shades); addon color types accepted until SETUP",
+				CONFIGURATIONS.size(),
+				queuedShades);
 	}
 
 	private static void registerSetupHook() {
@@ -133,7 +142,7 @@ public final class FlatColoredBlocks {
 		registrationOpen = false;
 	}
 
-	public static BlockFlatColored registerColorTypeInternal(ColorTypeRegistration registration) {
+	public static void registerColorTypeInternal(ColorTypeRegistration registration) {
 		if (!isRegistrationOpen()) {
 			throw new IllegalStateException(
 					"Flat Colored Blocks color type registration is closed; register during mod init before SETUP");
@@ -148,31 +157,50 @@ public final class FlatColoredBlocks {
 		configuration.overrideBlockNamePrefix(registration.blockNamePrefix());
 		CUSTOM_CONFIGURATIONS.put(typeId, configuration);
 
-		BlockFlatColored first = null;
 		for (int variant = 0; variant < configuration.MAX_SHADE_VARIANT; variant++) {
-			BlockFlatColored block = registerBlockVariant(configuration, variant);
-			if (first == null) {
-				first = block;
-			}
-			FlatColoredBlocksAPIImpl.fireBlockRegistered(typeId, block);
+			queueBlockVariant(configuration, variant, typeId);
 		}
-		return first;
+		RegistryFlush.flush();
 	}
 
-	static BlockFlatColored registerBlockVariant(BlockHSVConfiguration configuration, int variant) {
+	static void queueBlockVariant(BlockHSVConfiguration configuration, int variant, Identifier colorTypeId) {
 		Identifier id = id(configuration.getBlockName(variant));
 		ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id);
-		BlockFlatColored block = BlockFlatColored.construct(configuration, variant, blockKey);
-		Registry.register(BuiltInRegistries.BLOCK, blockKey, block);
+		Supplier<BlockFlatColored> blockSupplier = memoize(() -> {
+			BlockFlatColored block = BlockFlatColored.construct(configuration, variant, blockKey);
+			BLOCKS.add(block);
+			if (colorTypeId != null) {
+				FlatColoredBlocksAPIImpl.fireBlockRegistered(colorTypeId, block);
+			}
+			return block;
+		});
+		ModRegistry.add(ModRegistry.BLOCKS, id, blockSupplier);
 
 		ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id);
-		ItemBlockFlatColored item = new ItemBlockFlatColored(
-				block,
-				block.configureItemProperties(new Item.Properties().setId(itemKey)));
-		item.registerBlocks(Item.BY_BLOCK, item);
-		Registry.register(BuiltInRegistries.ITEM, itemKey, item);
-		BLOCKS.add(block);
-		return block;
+		ModRegistry.add(ModRegistry.ITEMS, id, () -> {
+			BlockFlatColored block = blockSupplier.get();
+			ItemBlockFlatColored item = new ItemBlockFlatColored(
+					block,
+					block.configureItemProperties(new Item.Properties().setId(itemKey)));
+			item.registerBlocks(Item.BY_BLOCK, item);
+			return item;
+		});
+	}
+
+	private static <T> Supplier<T> memoize(Supplier<T> supplier) {
+		return new Supplier<>() {
+			private T value;
+			private boolean initialized;
+
+			@Override
+			public synchronized T get() {
+				if (!initialized) {
+					value = supplier.get();
+					initialized = true;
+				}
+				return value;
+			}
+		};
 	}
 
 	public static int getFullNumberOfShades() {

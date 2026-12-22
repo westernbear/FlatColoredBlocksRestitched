@@ -1,6 +1,7 @@
 package mod.flatcoloredblocks.craftingitem;
 
 import mod.flatcoloredblocks.FlatColoredBlocks;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -118,7 +119,7 @@ public final class ContainerColoredBlockCrafter extends AbstractContainerMenu {
 		ItemStack result = crafted.copy();
 		moveItemStackTo(crafted, PLAYER_START, PLAYER_END, true);
 		if (!crafted.isEmpty()) {
-			player.drop(crafted, false);
+			player.drop(crafted, false, Prediction.SERVER_ONLY);
 		}
 		return result;
 	}

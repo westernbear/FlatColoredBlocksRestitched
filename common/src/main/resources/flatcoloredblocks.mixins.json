@@ -6,6 +6,7 @@
   "plugin": "mod.flatcoloredblocks.mixin.FlatColoredBlocksMixinPlugin",
   "mixins": [
     "BeaconBlockEntityMixin",
+    "BeaconBlockEntityNeoForgeMixin",
     "LegacyBlockFixMixins$ChiselsAndBitsMixin",
     "LegacyBlockFixMixins$LevelDataMixin",
     "LegacyBlockFixMixins$LevelDataSaveMixin",

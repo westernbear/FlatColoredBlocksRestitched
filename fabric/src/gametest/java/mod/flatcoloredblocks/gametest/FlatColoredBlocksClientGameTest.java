@@ -118,6 +118,9 @@ public final class FlatColoredBlocksClientGameTest implements FabricClientGameTe
 					&& menu.getScrollRow() > 0);
 			context.takeScreenshot("flatcoloredblocks_crafter_scrolled");
 		}
+
+		// LWJGL/SDL shutdown trips vanilla's client shutdown watchdog; exit explicitly instead.
+		System.exit(0);
 	}
 
 	private static void waitForSingleBitRemoved(

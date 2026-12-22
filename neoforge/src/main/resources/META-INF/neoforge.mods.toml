@@ -15,21 +15,21 @@ config = "flatcoloredblocks.mixins.json"
 [[dependencies.flatcoloredblocks]]
 modId = "neoforge"
 type = "required"
-versionRange = "[26.2,)"
+versionRange = "[26.3,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.flatcoloredblocks]]
 modId = "minecraft"
 type = "required"
-versionRange = "[26.2,26.3)"
+versionRange = "[26.3,26.4)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.flatcoloredblocks]]
 modId = "architectury"
 type = "required"
-versionRange = "[21.0.7,)"
+versionRange = "[22.1.8,)"
 ordering = "AFTER"
 side = "BOTH"
 

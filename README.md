@@ -7,10 +7,10 @@ A Minecraft mod about building with vast quantities of colored blocks.
 Requirements
 ------------
 
-- Minecraft 26.2 and Java 25
-- Fabric Loader 0.19.3+ **or** NeoForge 26.2+
-- Architectury API 21.0.7+
-- Fabric builds also need Fabric API 0.155.2+26.2+
+- Minecraft 26.3 and Java 25
+- Fabric Loader 0.20.1+ **or** NeoForge 26.3+
+- Architectury API 22.1.8+
+- Fabric builds also need Fabric API 0.170.0+26.3+
 - Chisels & Bits is **optional** (soft dependency). When present, colored blocks are forced chiselable and legacy C&B remaps apply.
 
 Build with `bash gradlew clean build`. Artifacts:

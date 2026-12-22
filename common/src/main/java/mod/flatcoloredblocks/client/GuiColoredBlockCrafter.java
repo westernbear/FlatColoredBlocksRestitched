@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import org.lwjgl.sdl.SDLMouse;
 
 public final class GuiColoredBlockCrafter
 		extends AbstractContainerScreen<ContainerColoredBlockCrafter> {
@@ -83,7 +84,7 @@ public final class GuiColoredBlockCrafter
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 0 && insideScrollbar(event.x(), event.y())) {
+		if (event.button() == SDLMouse.SDL_BUTTON_LEFT && insideScrollbar(event.x(), event.y())) {
 			scrolling = true;
 			scrollTo(event.y());
 			return true;
@@ -102,7 +103,7 @@ public final class GuiColoredBlockCrafter
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		if (event.button() == 0) {
+		if (event.button() == SDLMouse.SDL_BUTTON_LEFT) {
 			scrolling = false;
 		}
 		return super.mouseReleased(event);

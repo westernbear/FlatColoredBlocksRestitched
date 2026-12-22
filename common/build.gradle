@@ -6,7 +6,7 @@ dependencies {
 	implementation "dev.architectury:architectury:${rootProject.architectury_version}"
 	compileOnly "dev.architectury:architectury-injectables:1.0.10"
 	// Soft runtime dep: present on compile classpath only; guarded by Platform.isModLoaded at runtime.
-	compileOnly("com.github.westernbear:ChiselsAndBits:v${rootProject.chiselsandbits_version}") {
+	compileOnly("com.github.westernbear:ChiselsAndBits:${rootProject.chiselsandbits_version}") {
 		exclude group: 'me.fzzyhmstrs'
 	}
 }
